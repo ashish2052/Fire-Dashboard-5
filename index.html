@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced FIRE Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+            background: #f8f9fa;
+            padding: 15px;
+            font-size: 11px;
+            color: #333;
+        }
+        
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border: 1px solid #d1d5db;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            grid-template-rows: auto 1fr;
+            height: calc(100vh - 30px);
+            overflow: hidden;
+        }
+        
+        .header {
+            grid-column: 1 / -1;
+            background: linear-gradient(135deg, #4472c4, #5a7fd4);
+            color: white;
+            padding: 15px 25px;
+            border-bottom: 3px solid #2e5bb8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 18px;
+            font-weight: 700;
+            margin: 0;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+        
+        .header p {
+            font-size: 12px;
+            margin: 3px 0 0 0;
+            opacity: 0.9;
+        }
+        
+        .refresh-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        
+        .refresh-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-1px);
+        }
+        
+        .sidebar {
+            background: #f8f9fa;
+            border-right: 1px solid #d1d5db;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .main-content {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto 1fr auto;
+            gap: 20px;
+            overflow: hidden;
+        }
+        
+        .fire-status-banner {
+            grid-column: 1 / -1;
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-bottom: 15px;
+            box-shadow: 0 5px 20px rgba(39, 174, 96, 0.3);
+        }
+        
+        .fire-status-banner.achieved {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+        }
+        
+        .fire-status-banner.close {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+        }
+        
+        .fire-status-banner.behind {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+        }
+        
+        .banner-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        
+        .banner-subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .kpi-section {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .kpi-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            padding: 15px;
+            text-align: center;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #4472c4, #5a7fd4);
+        }
+        
+        .kpi-card.fire-achieved::before {
+            background: linear-gradient(90deg, #27ae60, #2ecc71);
+        }
+        
+        .kpi-card.warning::before {
+            background: linear-gradient(90deg, #f39c12, #e67e22);
+        }
+        
+        .kpi-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .kpi-label {
+            font-size: 10px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .kpi-variance {
+            font-size: 9px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 12px;
+        }
+        
+        .variance-positive {
+            color: #27ae60;
+            background: rgba(39, 174, 96, 0.1);
+        }
+        
+        .variance-negative {
+            color: #e74c3c;
+            background: rgba(231, 76, 60, 0.1);
+        }
+        
+        .variance-neutral {
+            color: #f39c12;
+            background: rgba(243, 156, 18, 0.1);
+        }
+        
+        .chart-container {
+            background: white;
+            border: 1px solid #e5e7eb;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .chart-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            text-align: center;
+            border-bottom: 2px solid #ecf0f1;
+            padding-bottom: 10px;
+        }
+        
+        .sidebar-section {
+            background: white;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .sidebar-header {
+            background: linear-gradient(135deg, #4472c4, #5a7fd4);
+            color: white;
+            padding: 12px 15px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .sidebar-content {
+            padding: 15px;
+        }
+        
+        .milestone {
+            display: grid;
+            grid-template-columns: auto 1fr auto auto;
+            gap: 10px;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f8f9fa;
+            font-size: 10px;
+        }
+        
+        .milestone:last-child {
+            border-bottom: none;
+        }
+        
+        .milestone-status {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        
+        .milestone-status.completed {
+            background: #27ae60;
+            box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.2);
+        }
+        
+        .milestone-status.achieved {
+            background: #27ae60;
+            box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.2);
+        }
+        
+        .milestone-status.pending {
+            background: #bdc3c7;
+        }
+        
+        .milestone-label {
+            font-weight: 600;
+        }
+        
+        .milestone-pv {
+            font-size: 9px;
+            color: #7f8c8d;
+        }
+        
+        .milestone-progress {
+            font-weight: 600;
+            color: #27ae60;
+        }
+        
+        .quick-setup {
+            background: linear-gradient(135deg, #e3f2fd, #f3e5f5);
+            border: 1px solid #bbdefb;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+        }
+        
+        .auto-connect-btn {
+            background: linear-gradient(135deg, #4472c4, #5a7fd4);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 11px;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 8px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        .auto-connect-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(68, 114, 196, 0.3);
+        }
+        
+        .connection-status {
+            padding: 12px 15px;
+            border-radius: 6px;
+            font-size: 11px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: 600;
+        }
+        
+        .connection-status.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        
+        .connection-status.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        
+        .connection-status.warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+        }
+        
+        .retirement-insights {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .insight-item {
+            margin-bottom: 8px;
+            font-size: 10px;
+            line-height: 1.4;
+        }
+        
+        .insight-highlight {
+            font-weight: 700;
+            font-size: 11px;
+        }
+        
+        .bottom-section {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 20px;
+            height: 150px;
+        }
+        
+        .data-table {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .table-header {
+            background: linear-gradient(135deg, #4472c4, #5a7fd4);
+            color: white;
+            padding: 10px 15px;
+            font-size: 11px;
+            font-weight: 600;
+            text-align: center;
+        }
+        
+        .table-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            border-bottom: 1px solid #f8f9fa;
+            font-size: 10px;
+        }
+        
+        .table-cell {
+            padding: 8px 12px;
+            border-right: 1px solid #f8f9fa;
+            text-align: right;
+        }
+        
+        .table-cell:first-child {
+            text-align: left;
+            font-weight: 600;
+        }
+        
+        .table-cell:last-child {
+            border-right: none;
+        }
+        
+        .table-cell.positive {
+            color: #27ae60;
+            font-weight: 600;
+        }
+        
+        canvas {
+            max-height: 220px !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header">
+            <div>
+                <h1>🏆 Enhanced FIRE Dashboard</h1>
+                <p id="lastUpdate">Dual-Sheet Real-Time Analysis</p>
+            </div>
+            <button class="refresh-btn" onclick="refreshData()" id="refreshBtn">
+                🔄 Refresh Data
+            </button>
+        </div>
+        
+        <div class="sidebar">
+            <div class="quick-setup">
+                <div style="font-size: 12px; font-weight: 600; margin-bottom: 8px;">🚀 Live Connection</div>
+                <div style="font-size: 10px; margin-bottom: 10px;">Connect to both accumulation and retirement sheets:</div>
+                <button class="auto-connect-btn" onclick="autoConnect()">📊 Connect to Your FIRE Sheets</button>
+            </div>
+            
+            <div class="connection-status" id="connectionStatus">
+                ⚡ Click "Connect to Your FIRE Sheets" to start
+            </div>
+            
+            <div class="sidebar-section">
+                <div class="sidebar-header">🎯 FIRE Milestones (Based on PV)</div>
+                <div class="sidebar-content">
+                    <div class="milestone">
+                        <div class="milestone-status completed"></div>
+                        <div class="milestone-label">₹75L PV (Age 29)</div>
+                        <div class="milestone-pv">FV: ₹75L</div>
+                        <div class="milestone-progress">✓</div>
+                    </div>
+                    <div class="milestone">
+                        <div class="milestone-status" id="milestone1cr-status"></div>
+                        <div class="milestone-label">₹1Cr PV (Age 32)</div>
+                        <div class="milestone-pv" id="milestone1cr-fv">FV: --</div>
+                        <div class="milestone-progress" id="milestone1cr">--</div>
+                    </div>
+                    <div class="milestone">
+                        <div class="milestone-status" id="milestone2cr-status"></div>
+                        <div class="milestone-label">₹2Cr PV (Age 35)</div>
+                        <div class="milestone-pv" id="milestone2cr-fv">FV: --</div>
+                        <div class="milestone-progress" id="milestone2cr">--</div>
+                    </div>
+                    <div class="milestone">
+                        <div class="milestone-status" id="milestone32cr-status"></div>
+                        <div class="milestone-label">₹3.2Cr PV FIRE TARGET</div>
+                        <div class="milestone-pv" id="milestone32cr-fv">FV: --</div>
+                        <div class="milestone-progress" id="milestone32cr">--</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="retirement-insights" id="retirementInsights">
+                <div style="font-size: 12px; font-weight: 700; margin-bottom: 10px;">🏖️ Retirement Analysis</div>
+                <div id="retirementAnalysis">
+                    <div class="insight-item">Connect to see retirement projections...</div>
+                </div>
+            </div>
+            
+            <div class="sidebar-section">
+                <div class="sidebar-header">📊 Live Data Status</div>
+                <div class="sidebar-content">
+                    <div style="font-size: 10px;">
+                        <strong>Sheet 1 (Accumulation):</strong><br>
+                        <span id="sheet1Status">Not connected</span><br><br>
+                        <strong>Sheet 2 (Retirement):</strong><br>
+                        <span id="sheet2Status">Not connected</span><br><br>
+                        <strong>Last Update:</strong><br>
+                        <span id="lastRowDate">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="fire-status-banner" id="fireStatusBanner">
+                <div class="banner-title" id="fireStatusTitle">🎯 FIRE Status Loading...</div>
+                <div class="banner-subtitle" id="fireStatusSubtitle">Connecting to analyze your progress</div>
+            </div>
+            
+            <div class="kpi-section">
+                <div class="kpi-card fire-achieved">
+                    <div class="kpi-label">FIRE Progress (PV)</div>
+                    <div class="kpi-value" id="presentValue">--</div>
+                    <div class="kpi-variance" id="pvVariance">Target: ₹3.2Cr</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Future Value (FV)</div>
+                    <div class="kpi-value" id="currentNetWorth">--</div>
+                    <div class="kpi-variance" id="netWorthVariance">Nominal Value</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Monthly Investment</div>
+                    <div class="kpi-value" id="monthlyInvestment">--</div>
+                    <div class="kpi-variance" id="investmentVariance">Latest Month</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Time to FIRE</div>
+                    <div class="kpi-value" id="fireTimeline">--</div>
+                    <div class="kpi-variance" id="timelineVariance">Based on PV</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Post-Retirement Safety</div>
+                    <div class="kpi-value" id="retirementSafety">--</div>
+                    <div class="kpi-variance" id="safetyVariance">4% Rule</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Wealth at Age 50</div>
+                    <div class="kpi-value" id="wealthAt50">--</div>
+                    <div class="kpi-variance" id="wealth50Variance">From Sheet2</div>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Wealth Journey: PV (Real Purchasing Power) vs FV (Nominal)</div>
+                <canvas id="accumulationChart" width="400" height="220"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Retirement Wealth Projection</div>
+                <canvas id="retirementChart" width="400" height="220"></canvas>
+            </div>
+            
+            <div class="bottom-section">
+                <div class="data-table">
+                    <div class="table-header">Recent Progress (Last 6 Months)</div>
+                    <div class="table-row" style="background: #f8f9fa;">
+                        <div class="table-cell"><strong>Date</strong></div>
+                        <div class="table-cell"><strong>PV (₹L)</strong></div>
+                        <div class="table-cell"><strong>FV (₹L)</strong></div>
+                    </div>
+                    <div id="progressTableBody">
+                        <div style="padding: 20px; text-align: center; color: #7f8c8d; font-size: 10px;">
+                            Connect to load recent progress data
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">PV vs FV Gap Tracker</div>
+                    <canvas id="gapChart" width="200" height="120"></canvas>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">Retirement Expenses vs Income</div>
+                    <canvas id="expensesChart" width="200" height="120"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration for dual-sheet connection
+        const SHEET_ID = '1MEN_35o-de2juXDwlV-cNXAmMjMaYC07GkpUDgrQFgo';
+        const API_KEY = 'AIzaSyAor1m0uImLhb15imdGMKBANQtDYOLw0R4';
+        const SHEET1_RANGE = 'Sheet1!A1:O200'; // Accumulation data
+        const SHEET2_RANGE = 'Sheet2!A1:F100';  // Retirement data
+        
+        // Global data storage
+        let sheet1Data = [];
+        let sheet2Data = [];
+        let charts = {};
+        let autoRefreshInterval;
+        
+        // Auto-connect function for both sheets
+        async function autoConnect() {
+            console.log('🔄 Starting dual-sheet connection...');
+            updateConnectionStatus('🔄 Connecting to both FIRE sheets...', 'warning');
+            
+            try {
+                // Fetch both sheets simultaneously
+                await Promise.all([
+                    fetchSheet1Data(),
+                    fetchSheet2Data()
+                ]);
+                
+                updateConnectionStatus('✅ Both sheets connected - Auto-refreshing every 30s', 'success');
+                updateDashboard();
+                
+                // Start auto-refresh
+                if (autoRefreshInterval) {
+                    clearInterval(autoRefreshInterval);
+                }
+                autoRefreshInterval = setInterval(async () => {
+                    await Promise.all([fetchSheet1Data(), fetchSheet2Data()]);
+                    updateDashboard();
+                }, 30000);
+                
+            } catch (error) {
+                console.error('❌ Connection failed:', error);
+                updateConnectionStatus(`❌ Connection Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Fetch Sheet1 (Accumulation) data
+        async function fetchSheet1Data() {
+            const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET1_RANGE}?key=${API_KEY}`;
+            const response = await fetch(url);
+            const data = await response.json();
+            sheet1Data = data.values || [];
+            console.log('📊 Sheet1 data loaded:', sheet1Data.length, 'rows');
+            
+            document.getElementById('sheet1Status').textContent = `${sheet1Data.length - 1} records`;
+            return sheet1Data;
+        }
+        
+        // Fetch Sheet2 (Retirement) data  
+        async function fetchSheet2Data() {
+            const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET2_RANGE}?key=${API_KEY}`;
+            const response = await fetch(url);
+            const data = await response.json();
+            sheet2Data = data.values || [];
+            console.log('🏖️ Sheet2 data loaded:', sheet2Data.length, 'rows');
+            
+            document.getElementById('sheet2Status').textContent = `${sheet2Data.length - 1} projections`;
+            return sheet2Data;
+        }
+        
+        // Manual refresh
+        async function refreshData() {
+            console.log('🔄 Manual refresh triggered');
+            const refreshBtn = document.getElementById('refreshBtn');
+            refreshBtn.textContent = '⏳ Loading...';
+            
+            try {
+                await Promise.all([fetchSheet1Data(), fetchSheet2Data()]);
+                updateDashboard();
+                document.getElementById('lastUpdate').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+            } finally {
+                refreshBtn.textContent = '🔄 Refresh Data';
+            }
+        }
+        
+        // Update connection status
+        function updateConnectionStatus(message, type = 'success') {
+            const statusEl = document.getElementById('connectionStatus');
+            statusEl.textContent = message;
+            statusEl.className = `connection-status ${type}`;
+        }
+        
+        // Main dashboard update function
+        function updateDashboard() {
+            if (sheet1Data.length < 2) return;
+            
+            console.log('📊 Updating enhanced dashboard...');
+            console.log('Total sheet1 rows:', sheet1Data.length);
+            
+            // Get latest data from Sheet1 - filter out empty rows and find last valid row
+            const dataRows1 = sheet1Data.slice(1).filter(row => row && row[0] && row[7]); // Must have date and ending balance
+            console.log('Valid data rows:', dataRows1.length);
+            
+            if (dataRows1.length === 0) {
+                console.log('No valid data rows found');
+                return;
+            }
+            
+            const latestRow1 = dataRows1[dataRows1.length - 1];
+            console.log('Latest valid row:', latestRow1);
+            
+            // Get retirement data from Sheet2
+            const dataRows2 = sheet2Data.slice(1).filter(row => row && row[0]);
+            
+            // Update last date
+            if (latestRow1[0]) {
+                const lastDate = new Date(latestRow1[0]);
+                document.getElementById('lastRowDate').textContent = lastDate.toLocaleDateString();
+            }
+            
+            // Update all dashboard components
+            updateFireStatus(latestRow1, dataRows2);
+            updateKPIs(latestRow1, dataRows1, dataRows2);
+            updateMilestones(latestRow1);
+            updateRetirementAnalysis(dataRows2);
+            updateCharts(dataRows1, dataRows2);
+            updateProgressTable(dataRows1.slice(-6));
+            
+            console.log('✅ Enhanced dashboard updated!');
+        }
+        
+        // Update FIRE status banner
+        function updateFireStatus(latestRow, retirementData) {
+            const endingBalance = parseFloat(latestRow[7]) || 0; // FV
+            const presentValue = parseFloat(latestRow[8]) || 0;  // PV
+            const fireTarget = 32000000; // 3.2Cr PV target
+            
+            const banner = document.getElementById('fireStatusBanner');
+            const title = document.getElementById('fireStatusTitle');
+            const subtitle = document.getElementById('fireStatusSubtitle');
+            
+            if (presentValue >= fireTarget) {
+                banner.className = 'fire-status-banner achieved';
+                title.textContent = '🎉 FIRE ACHIEVED!';
+                subtitle.textContent = `PV: ₹${(presentValue/10000000).toFixed(2)}Cr exceeds ₹3.2Cr target - You can retire now!`;
+            } else {
+                const shortfall = fireTarget - presentValue;
+                const shortfallMonths = Math.ceil(shortfall / 200000); // Assume 2L monthly investment
+                
+                if (shortfall < 2000000) { // Less than 20L away
+                    banner.className = 'fire-status-banner close';
+                    title.textContent = '🔥 Almost There!';
+                    subtitle.textContent = `Only ₹${(shortfall/100000).toFixed(1)}L away from FIRE target`;
+                } else {
+                    banner.className = 'fire-status-banner behind';
+                    title.textContent = '🎯 On Track to FIRE';
+                    subtitle.textContent = `₹${(shortfall/100000).toFixed(1)}L remaining - Est. ${Math.ceil(shortfallMonths/12)} years`;
+                }
+            }
+        }
+        
+        // Update KPI cards
+        function updateKPIs(latestRow, dataRows1, dataRows2) {
+            const endingBalance = parseFloat(latestRow[7]) || 0; // FV
+            const presentValue = parseFloat(latestRow[8]) || 0;  // PV
+            const investment = parseFloat(latestRow[4]) || 0;    // Monthly investment
+            const actualValue = parseFloat(latestRow[9]) || 0;   // Actual value if available
+            
+            // Current Net Worth (FV)
+            document.getElementById('currentNetWorth').textContent = `₹${(endingBalance/10000000).toFixed(2)}Cr`;
+            document.getElementById('netWorthVariance').textContent = 'Future Value';
+            document.getElementById('netWorthVariance').className = 'kpi-variance variance-neutral';
+            
+            // Present Value (PV)
+            document.getElementById('presentValue').textContent = `₹${(presentValue/10000000).toFixed(2)}Cr`;
+            const fireTarget = 32000000;
+            if (presentValue >= fireTarget) {
+                document.getElementById('pvVariance').textContent = `+₹${((presentValue-fireTarget)/100000).toFixed(1)}L above FIRE`;
+                document.getElementById('pvVariance').className = 'kpi-variance variance-positive';
+            } else {
+                document.getElementById('pvVariance').textContent = `₹${((fireTarget-presentValue)/100000).toFixed(1)}L to FIRE`;
+                document.getElementById('pvVariance').className = 'kpi-variance variance-negative';
+            }
+            
+            // Monthly Investment
+            document.getElementById('monthlyInvestment').textContent = `₹${(investment/100000).toFixed(1)}L`;
+            document.getElementById('investmentVariance').textContent = 'Latest month';
+            document.getElementById('investmentVariance').className = 'kpi-variance variance-neutral';
+            
+            // Time to FIRE
+            if (presentValue >= fireTarget) {
+                document.getElementById('fireTimeline').textContent = 'Achieved!';
+                document.getElementById('timelineVariance').textContent = 'Ready to retire';
+                document.getElementById('timelineVariance').className = 'kpi-variance variance-positive';
+            } else {
+                const avgMonthlyGrowth = 250000; // Estimated
+                const monthsToFire = Math.ceil((fireTarget - presentValue) / avgMonthlyGrowth);
+                const yearsToFire = (monthsToFire / 12).toFixed(1);
+                
+                document.getElementById('fireTimeline').textContent = `${yearsToFire} years`;
+                const currentAge = 29;
+                const retirementAge = currentAge + parseFloat(yearsToFire);
+                document.getElementById('timelineVariance').textContent = `Retire at ${retirementAge.toFixed(0)}`;
+                document.getElementById('timelineVariance').className = 'kpi-variance variance-neutral';
+            }
+            
+            // Post-Retirement Safety
+            if (dataRows2.length > 0) {
+                const retirementRow = dataRows2[0]; // First retirement year
+                const initialExpenses = parseFloat(retirementRow[3]) || 0;
+                const safeWithdrawal = presentValue * 0.04; // 4% rule
+                const safetyRatio = (safeWithdrawal / initialExpenses * 100).toFixed(0);
+                
+                document.getElementById('retirementSafety').textContent = `${safetyRatio}%`;
+                if (safetyRatio >= 100) {
+                    document.getElementById('safetyVariance').textContent = 'Very Safe';
+                    document.getElementById('safetyVariance').className = 'kpi-variance variance-positive';
+                } else {
+                    document.getElementById('safetyVariance').textContent = 'Monitor';
+                    document.getElementById('safetyVariance').className = 'kpi-variance variance-negative';
+                }
+            }
+            
+            // Wealth at Age 50
+            if (dataRows2.length > 10) {
+                const age50Row = dataRows2.find(row => parseFloat(row[1]) === 50);
+                if (age50Row) {
+                    const wealthAt50 = parseFloat(age50Row[5]) || 0; // Closing balance
+                    document.getElementById('wealthAt50').textContent = `₹${(wealthAt50/10000000).toFixed(1)}Cr`;
+                    document.getElementById('wealth50Variance').textContent = 'Projected';
+                    document.getElementById('wealth50Variance').className = 'kpi-variance variance-positive';
+                }
+            }
+        }
+        
+        // Update enhanced milestones (FIRE based on PV)
+        function updateMilestones(latestRow) {
+            const endingBalance = parseFloat(latestRow[7]) || 0; // FV
+            const presentValue = parseFloat(latestRow[8]) || 0;  // PV - This is what matters for FIRE!
+            
+            // 1 Crore milestone (PV-based)
+            const milestone1crPV = Math.min((presentValue/10000000*100), 100).toFixed(1);
+            const milestone1crFV = (endingBalance/10000000).toFixed(2);
+            
+            document.getElementById('milestone1cr').textContent = `${milestone1crPV}%`;
+            document.getElementById('milestone1cr-fv').textContent = `FV: ₹${milestone1crFV}Cr`;
+            document.getElementById('milestone1cr-status').className = 
+                parseFloat(milestone1crPV) >= 100 ? 'milestone-status achieved' : 'milestone-status pending';
+            
+            // 2 Crore milestone (PV-based)
+            const milestone2crPV = Math.min((presentValue/20000000*100), 100).toFixed(1);
+            const milestone2crFV = (endingBalance/20000000).toFixed(2);
+            
+            document.getElementById('milestone2cr').textContent = `${milestone2crPV}%`;
+            document.getElementById('milestone2cr-fv').textContent = `FV: ₹${milestone2crFV}Cr`;
+            document.getElementById('milestone2cr-status').className = 
+                parseFloat(milestone2crPV) >= 100 ? 'milestone-status achieved' : 'milestone-status pending';
+            
+            // 3.2 Crore FIRE milestone (PV-based) - This is the key target!
+            const fireTargetPV = 32000000; // 3.2Cr PV
+            const milestone32crPV = Math.min((presentValue/fireTargetPV*100), 100).toFixed(1);
+            const equivalentFV = (fireTargetPV * (endingBalance/presentValue)).toFixed(2); // What 3.2Cr PV equals in FV
+            
+            document.getElementById('milestone32cr').textContent = `${milestone32crPV}%`;
+            document.getElementById('milestone32cr-fv').textContent = `FV: ₹${(equivalentFV/10000000).toFixed(2)}Cr`;
+            document.getElementById('milestone32cr-status').className = 
+                parseFloat(milestone32crPV) >= 100 ? 'milestone-status achieved' : 'milestone-status pending';
+        }
+        
+        // Update retirement analysis
+        function updateRetirementAnalysis(dataRows2) {
+            if (dataRows2.length === 0) return;
+            
+            const analysisEl = document.getElementById('retirementAnalysis');
+            const firstRetirementYear = dataRows2[0];
+            const age50Data = dataRows2.find(row => parseFloat(row[1]) === 50);
+            const age60Data = dataRows2.find(row => parseFloat(row[1]) === 60);
+            
+            const retirementAge = parseFloat(firstRetirementYear[1]) || 40;
+            const initialExpenses = parseFloat(firstRetirementYear[3]) || 0;
+            const initialWealth = parseFloat(firstRetirementYear[2]) || 0;
+            const wealthAt50 = age50Data ? parseFloat(age50Data[5]) : 0;
+            const wealthAt60 = age60Data ? parseFloat(age60Data[5]) : 0;
+            
+            analysisEl.innerHTML = `
+                <div class="insight-item">
+                    <span class="insight-highlight">You can retire at age ${retirementAge}</span>
+                </div>
+                <div class="insight-item">
+                    With ₹${(initialExpenses/100000).toFixed(1)}L annual expenses
+                </div>
+                <div class="insight-item">
+                    Starting wealth: ₹${(initialWealth/10000000).toFixed(1)}Cr
+                </div>
+                <div class="insight-item">
+                    <span class="insight-highlight">Age 50: ₹${(wealthAt50/10000000).toFixed(1)}Cr</span>
+                </div>
+                <div class="insight-item">
+                    <span class="insight-highlight">Age 60: ₹${(wealthAt60/10000000).toFixed(1)}Cr</span>
+                </div>
+            `;
+        }
+        
+        // Update charts with better error handling
+        function updateCharts(dataRows1, dataRows2) {
+            try {
+                console.log('Updating charts...');
+                
+                // Accumulation chart (FV vs PV)
+                const last12Months = dataRows1.slice(-12);
+                if (last12Months.length === 0) {
+                    console.log('No data for charts');
+                    return;
+                }
+                
+                const labels1 = last12Months.map(row => {
+                    const date = new Date(row[0]);
+                    return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+                });
+                
+                const fvData = last12Months.map(row => parseFloat(row[7]) / 10000000); // FV in crores
+                const pvData = last12Months.map(row => parseFloat(row[8]) / 10000000); // PV in crores
+                
+                console.log('Chart data:', { labels1, fvData, pvData });
+                
+                updateAccumulationChart(labels1, fvData, pvData);
+                
+                // Retirement chart
+                if (dataRows2 && dataRows2.length > 0) {
+                    const retirementLabels = dataRows2.slice(0, 20).map(row => `Age ${parseFloat(row[1])}`);
+                    const retirementWealth = dataRows2.slice(0, 20).map(row => parseFloat(row[5]) / 10000000);
+                    
+                    updateRetirementChart(retirementLabels, retirementWealth);
+                }
+                
+                // Gap and expenses charts
+                updateGapChart(fvData, pvData);
+                if (dataRows2 && dataRows2.length > 0) {
+                    updateExpensesChart(dataRows2.slice(0, 10));
+                }
+                
+            } catch (error) {
+                console.error('Error updating charts:', error);
+            }
+        }
+        
+        // Accumulation chart (FV vs PV)
+        function updateAccumulationChart(labels, fvData, pvData) {
+            const ctx = document.getElementById('accumulationChart').getContext('2d');
+            
+            if (charts.accumulation) {
+                charts.accumulation.data.labels = labels;
+                charts.accumulation.data.datasets[0].data = fvData;
+                charts.accumulation.data.datasets[1].data = pvData;
+                charts.accumulation.update();
+            } else {
+                charts.accumulation = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Future Value (FV)',
+                            data: fvData,
+                            borderColor: '#4472c4',
+                            backgroundColor: 'rgba(68, 114, 196, 0.1)',
+                            borderWidth: 3,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#4472c4'
+                        }, {
+                            label: 'Present Value (PV)',
+                            data: pvData,
+                            borderColor: '#27ae60',
+                            backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                            borderWidth: 3,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#27ae60'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: { font: { size: 11 }, usePointStyle: true }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                ticks: { font: { size: 10 } },
+                                title: { display: true, text: '₹ Crores', font: { size: 11 } }
+                            },
+                            x: { ticks: { font: { size: 10 } } }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Retirement wealth chart
+        function updateRetirementChart(labels, wealthData) {
+            const ctx = document.getElementById('retirementChart').getContext('2d');
+            
+            if (charts.retirement) {
+                charts.retirement.data.labels = labels;
+                charts.retirement.data.datasets[0].data = wealthData;
+                charts.retirement.update();
+            } else {
+                charts.retirement = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Net Worth',
+                            data: wealthData,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            borderWidth: 3,
+                            pointRadius: 3,
+                            fill: true,
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                ticks: { font: { size: 10 } },
+                                title: { display: true, text: '₹ Crores', font: { size: 11 } }
+                            },
+                            x: { ticks: { font: { size: 10 } } }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // FV vs PV gap chart
+        function updateGapChart(fvData, pvData) {
+            const ctx = document.getElementById('gapChart').getContext('2d');
+            const gaps = fvData.map((fv, i) => fv - pvData[i]);
+            
+            if (charts.gap) {
+                charts.gap.data.datasets[0].data = gaps;
+                charts.gap.update();
+            } else {
+                charts.gap = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['FV-PV Gap'],
+                        datasets: [{
+                            label: 'Gap (₹Cr)',
+                            data: gaps,
+                            backgroundColor: '#f39c12',
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { font: { size: 9 } }
+                            },
+                            x: { ticks: { font: { size: 9 } } }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Retirement expenses vs income chart
+        function updateExpensesChart(retirementData) {
+            const ctx = document.getElementById('expensesChart').getContext('2d');
+            const expenses = retirementData.map(row => parseFloat(row[3]) / 100000); // Annual expenses in lakhs
+            const returns = retirementData.map(row => parseFloat(row[4]) / 100000);  // Investment returns in lakhs
+            
+            if (charts.expenses) {
+                charts.expenses.data.datasets[0].data = [expenses[0]];
+                charts.expenses.data.datasets[1].data = [returns[0]];
+                charts.expenses.update();
+            } else {
+                charts.expenses = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Expenses', 'Returns'],
+                        datasets: [{
+                            data: [expenses[0], returns[0]],
+                            backgroundColor: ['#e74c3c', '#27ae60'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { font: { size: 9 } }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Update progress table
+        function updateProgressTable(recentRows) {
+            const tableBody = document.getElementById('progressTableBody');
+            tableBody.innerHTML = '';
+            
+            recentRows.forEach(row => {
+                const date = new Date(row[0]);
+                const fv = parseFloat(row[7]) || 0;
+                const pv = parseFloat(row[8]) || 0;
+                
+                const tableRow = document.createElement('div');
+                tableRow.className = 'table-row';
+                tableRow.innerHTML = `
+                    <div class="table-cell">${date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })}</div>
+                    <div class="table-cell positive">₹${(pv/100000).toFixed(1)}L</div>
+                    <div class="table-cell">₹${(fv/100000).toFixed(1)}L</div>
+                `;
+                tableBody.appendChild(tableRow);
+            });
+        }
+        
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Enhanced FIRE Dashboard loaded!');
+        });
+    </script>
+</body>
+</html>
